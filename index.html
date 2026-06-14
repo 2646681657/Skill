@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web of Science 文献脉络整理官 - 妙招展示</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --primary-light: #dbeafe;
+            --accent: #06b6d4;
+            --accent-light: #cffafe;
+            --bg: #f8fafc;
+            --bg-dark: #0f172a;
+            --text: #1e293b;
+            --text-light: #64748b;
+            --white: #ffffff;
+            --card-shadow: 0 4px 24px rgba(0,0,0,0.08);
+            --card-hover-shadow: 0 12px 40px rgba(37,99,235,0.15);
+        }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif; color: var(--text); line-height: 1.7; background: var(--bg); overflow-x: hidden; }
+
+        /* ===== Hero Section ===== */
+        .hero {
+            position: relative;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+            overflow: hidden;
+        }
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: -50%; left: -50%;
+            width: 200%; height: 200%;
+            background: radial-gradient(circle at 30% 40%, rgba(37,99,235,0.15) 0%, transparent 50%),
+                        radial-gradient(circle at 70% 60%, rgba(6,182,212,0.12) 0%, transparent 50%);
+            animation: heroGlow 8s ease-in-out infinite alternate;
+        }
+        @keyframes heroGlow { 0% { transform: translate(0, 0) rotate(0deg); } 100% { transform: translate(2%, 1%) rotate(1deg); } }
+        .hero-grid {
+            position: absolute; inset: 0;
+            background-image: linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+        }
+        .hero-content { position: relative; z-index: 2; text-align: center; padding: 2rem; max-width: 900px; }
+        .badge {
+            display: inline-flex; align-items: center; gap: 8px;
+            background: rgba(37,99,235,0.15); border: 1px solid rgba(37,99,235,0.3);
+            color: #93c5fd; padding: 8px 20px; border-radius: 50px;
+            font-size: 0.9rem; font-weight: 500; margin-bottom: 2rem;
+            backdrop-filter: blur(10px); animation: fadeInDown 0.8s ease-out;
+        }
+        .badge-dot { width: 8px; height: 8px; background: #22c55e; border-radius: 50%; animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(1.2); } }
+        .hero h1 { font-size: clamp(2.5rem, 6vw, 4.2rem); font-weight: 800; color: var(--white); margin-bottom: 1.5rem; letter-spacing: -0.02em; animation: fadeInUp 0.8s ease-out 0.2s both; }
+        .hero h1 span { background: linear-gradient(135deg, #60a5fa, #22d3ee); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .hero-subtitle { font-size: clamp(1.1rem, 2vw, 1.35rem); color: #94a3b8; max-width: 700px; margin: 0 auto 2.5rem; animation: fadeInUp 0.8s ease-out 0.4s both; }
+        .hero-actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; animation: fadeInUp 0.8s ease-out 0.6s both; }
+        .btn-primary {
+            display: inline-flex; align-items: center; gap: 10px;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            color: white; padding: 16px 36px; border-radius: 14px;
+            font-size: 1.05rem; font-weight: 600; text-decoration: none;
+            transition: all 0.3s ease; box-shadow: 0 4px 20px rgba(37,99,235,0.35);
+        }
+        .btn-primary:hover { transform: translateY(-3px); box-shadow: 0 8px 30px rgba(37,99,235,0.45); }
+        .btn-secondary {
+            display: inline-flex; align-items: center; gap: 10px;
+            background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+            color: #cbd5e1; padding: 16px 36px; border-radius: 14px;
+            font-size: 1.05rem; font-weight: 500; text-decoration: none;
+            transition: all 0.3s ease; backdrop-filter: blur(10px);
+        }
+        .btn-secondary:hover { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.25); transform: translateY(-3px); }
+
+        /* Scroll indicator */
+        .scroll-indicator { position: absolute; bottom: 2.5rem; left: 50%; transform: translateX(-50%); z-index: 2; animation: bounce 2s infinite; }
+        .scroll-indicator span { display: block; width: 26px; height: 42px; border: 2px solid rgba(255,255,255,0.25); border-radius: 13px; position: relative; }
+        .scroll-indicator span::after { content: ''; position: absolute; top: 7px; left: 50%; width: 4px; height: 8px; background: #60a5fa; border-radius: 2px; transform: translateX(-50%); animation: scrollDot 2s infinite; }
+        @keyframes bounce { 0%, 20%, 50%, 80%, 100% { transform: translateX(-50%) translateY(0); } 40% { transform: translateX(-50%) translateY(-10px); } 60% { transform: translateX(-50%) translateY(-5px); } }
+        @keyframes scrollDot { 0% { opacity: 1; top: 7px; } 100% { opacity: 0; top: 21px; } }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes fadeInDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* ===== Section Common ===== */
+        .section { padding: 100px 24px; }
+        .section-header { text-align: center; margin-bottom: 64px; }
+        .section-tag {
+            display: inline-block; background: var(--primary-light); color: var(--primary);
+            padding: 6px 18px; border-radius: 50px; font-size: 0.85rem; font-weight: 600;
+            letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 16px;
+        }
+        .section-title { font-size: clamp(2rem, 4vw, 2.8rem); font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
+        .section-desc { font-size: 1.1rem; color: var(--text-light); max-width: 650px; margin: 16px auto 0; }
+        .container { max-width: 1200px; margin: 0 auto; }
+
+        /* ===== About Section ===== */
+        .about { background: var(--white); }
+        .about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center; }
+        .about-text h3 { font-size: 1.6rem; font-weight: 700; margin-bottom: 1.2rem; }
+        .about-text p { font-size: 1.05rem; color: var(--text-light); margin-bottom: 1.5rem; }
+        .about-stats { display: flex; gap: 36px; margin-top: 2rem; }
+        .stat-item { text-align: center; }
+        .stat-num { font-size: 2.2rem; font-weight: 800; color: var(--primary); }
+        .stat-label { font-size: 0.9rem; color: var(--text-light); margin-top: 4px; }
+        .about-visual {
+            position: relative; background: linear-gradient(135deg, var(--primary-light), var(--accent-light));
+            border-radius: 24px; padding: 32px; min-height: 380px;
+            display: flex; align-items: center; justify-content: center; overflow: hidden;
+        }
+        .about-visual img { max-width: 100%; max-height: 400px; border-radius: 16px; box-shadow: var(--card-hover-shadow); }
+        .floating-card {
+            position: absolute; background: var(--white); border-radius: 16px;
+            padding: 16px 22px; box-shadow: var(--card-shadow); font-weight: 600; font-size: 0.95rem;
+            animation: float 4s ease-in-out infinite;
+        }
+        .fc-1 { top: 20px; right: -10px; color: var(--primary); animation-delay: 0s; }
+        .fc-2 { bottom: 30px; left: -10px; color: var(--accent); animation-delay: 1.5s; }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+
+        /* ===== Features Section ===== */
+        .features { background: var(--bg); }
+        .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; }
+        .feature-card {
+            background: var(--white); border-radius: 20px; padding: 36px 30px;
+            transition: all 0.35s ease; border: 1px solid rgba(0,0,0,0.04); position: relative; overflow: hidden;
+        }
+        .feature-card::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--accent)); opacity: 0; transition: opacity 0.35s ease;
+        }
+        .feature-card:hover { transform: translateY(-6px); box-shadow: var(--card-hover-shadow); }
+        .feature-card:hover::before { opacity: 1; }
+        .feature-icon { width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; margin-bottom: 20px; background: var(--primary-light); }
+        .feature-card h3 { font-size: 1.2rem; font-weight: 700; margin-bottom: 10px; }
+        .feature-card p { font-size: 0.96rem; color: var(--text-light); line-height: 1.65; }
+
+        /* ===== Workflow Section ===== */
+        .workflow { background: var(--white); }
+        .workflow-steps { display: flex; flex-direction: column; gap: 0; position: relative; padding: 20px 0; }
+        .workflow-line { position: absolute; left: 36px; top: 60px; bottom: 60px; width: 3px; background: linear-gradient(to bottom, var(--primary), var(--accent)); border-radius: 2px; }
+        .step { display: flex; gap: 28px; align-items: flex-start; padding: 28px 0; position: relative; }
+        .step-num {
+            width: 72px; height: 72px; min-width: 72px; border-radius: 20px;
+            background: linear-gradient(135deg, var(--primary), var(--accent)); color: white;
+            display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 800;
+            z-index: 2; box-shadow: 0 8px 24px rgba(37,99,235,0.25);
+        }
+        .step-content { flex: 1; background: var(--bg); border-radius: 18px; padding: 28px 32px; }
+        .step-content h3 { font-size: 1.25rem; font-weight: 700; margin-bottom: 8px; }
+        .step-content p { color: var(--text-light); font-size: 0.98rem; }
+
+        /* ===== RESULTS SHOWCASE SECTION (NEW) ===== */
+        .results-showcase { background: linear-gradient(180deg, var(--bg) 0%, #eef2ff 50%, var(--bg) 100%); }
+        .results-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 28px; }
+        .result-card {
+            background: var(--white); border-radius: 20px; overflow: hidden;
+            border: 1px solid rgba(0,0,0,0.06); transition: all 0.35s ease;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+        }
+        .result-card:hover { transform: translateY(-4px); box-shadow: var(--card-hover-shadow); }
+        .result-header {
+            display: flex; align-items: center; gap: 14px; padding: 22px 26px;
+            border-bottom: 1px solid #f1f5f9; background: linear-gradient(135deg, #f8fafc, #fff);
+        }
+        .result-icon {
+            width: 48px; height: 48px; border-radius: 14px; display: flex;
+            align-items: center; justify-content: center; font-size: 1.4rem; flex-shrink: 0;
+        }
+        .ri-screenshot { background: linear-gradient(135deg, #fef3c7, #fde68a); }
+        .ri-list { background: linear-gradient(135deg, #dbeafe, #bfdbfe); }
+        .ri-report { background: linear-gradient(135deg, #d1fae5, #a7f3d0); }
+        .ri-ris { background: linear-gradient(135deg, #ede9fe, #ddd6fe); }
+        .result-info h3 { font-size: 1.08rem; font-weight: 700; }
+        .result-info p { font-size: 0.82rem; color: var(--text-light); margin-top: 2px; }
+        .result-badge {
+            display: inline-block; padding: 3px 10px; border-radius: 50px;
+            font-size: 0.72rem; font-weight: 600; margin-left: auto; flex-shrink: 0;
+        }
+        .badge-png { background: #fef3c7; color: #92400e; }
+        .badge-md { background: #dbeafe; color: #1e40af; }
+        .badge-ris { background: #ede9fe; color: #5b21b6; }
+        .result-body { padding: 20px 26px 26px; }
+        .result-meta {
+            display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px;
+        }
+        .meta-item {
+            display: flex; align-items: center; gap: 6px; font-size: 0.83rem; color: var(--text-light);
+            background: #f8fafc; padding: 5px 12px; border-radius: 8px;
+        }
+        .meta-item strong { color: var(--text); font-weight: 600; }
+        .result-preview {
+            background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;
+            padding: 18px 20px; max-height: 320px; overflow-y: auto;
+            font-size: 0.88rem; line-height: 1.75; color: var(--text-light);
+        }
+        .result-preview::-webkit-scrollbar { width: 5px; }
+        .result-preview::-webkit-scrollbar-track { background: transparent; }
+        .result-preview::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        .result-preview h4 { color: var(--text); font-size: 0.95rem; font-weight: 700; margin-bottom: 8px; }
+        .result-preview table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 0.84rem; }
+        .result-preview th, .result-preview td {
+            padding: 7px 10px; border: 1px solid #e2e8f0; text-align: left;
+        }
+        .result-preview th { background: #f1f5f9; font-weight: 600; color: var(--text); }
+        .result-preview code {
+            background: #f1f5f9; padding: 2px 6px; border-radius: 4px;
+            font-size: 0.82rem; font-family: 'SF Mono', 'Fira Code', monospace;
+        }
+        .result-preview pre {
+            background: #1e293b; color: #e2e8f0; padding: 14px 16px; border-radius: 8px;
+            overflow-x: auto; font-size: 0.78rem; line-height: 1.55; margin: 10px 0;
+        }
+        .result-img-container {
+            border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0;
+            background: #f8fafc; text-align: center;
+        }
+        .result-img-container img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+        .result-footer {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-top: 14px; padding-top: 14px; border-top: 1px solid #f1f5f9;
+        }
+        .result-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+        .rtag {
+            font-size: 0.74rem; padding: 3px 10px; border-radius: 50px;
+            background: #f1f5f9; color: var(--text-light); font-weight: 500;
+        }
+        .result-action {
+            font-size: 0.82rem; font-weight: 600; color: var(--primary);
+            text-decoration: none; display: flex; align-items: center; gap: 4px;
+            cursor: pointer; transition: color 0.2s;
+        }
+        .result-action:hover { color: var(--primary-dark); }
+
+        /* ===== Scenarios Section ===== */
+        .scenarios { background: var(--white); }
+        .scenario-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+        .scenario-tag {
+            display: flex; align-items: center; gap: 12px;
+            background: var(--bg); border: 1px solid #e2e8f0; border-radius: 14px;
+            padding: 18px 22px; transition: all 0.3s ease; cursor: default;
+        }
+        .scenario-tag:hover { border-color: var(--primary); box-shadow: 0 4px 16px rgba(37,99,235,0.1); transform: translateY(-2px); }
+        .scenario-icon { width: 42px; height: 42px; min-width: 42px; border-radius: 12px; background: var(--primary-light); display: flex; align-items: center; justify-content: center; font-size: 1.1rem; }
+        .scenario-tag span { font-weight: 600; font-size: 0.95rem; }
+
+        /* ===== Author Section ===== */
+        .author { background: var(--bg-dark); color: var(--white); }
+        .author-card {
+            display: flex; align-items: center; gap: 32px;
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 24px; padding: 48px; max-width: 700px; margin: 0 auto; backdrop-filter: blur(10px);
+        }
+        .author-avatar {
+            width: 90px; height: 90px; border-radius: 24px;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            display: flex; align-items: center; justify-content: center;
+            font-size: 2.2rem; font-weight: 800; color: white; flex-shrink: 0;
+        }
+        .author-info h3 { font-size: 1.4rem; font-weight: 700; margin-bottom: 6px; }
+        .author-info p { color: #94a3b8; font-size: 1rem; }
+        .author-badge {
+            display: inline-block; background: rgba(34,197,94,0.15); color: #4ade80;
+            padding: 4px 14px; border-radius: 50px; font-size: 0.82rem; font-weight: 600; margin-top: 10px;
+        }
+
+        /* ===== CTA Section ===== */
+        .cta {
+            text-align: center; padding: 120px 24px;
+            background: linear-gradient(135deg, var(--primary), #7c3aed); position: relative; overflow: hidden;
+        }
+        .cta::before {
+            content: ''; position: absolute; inset: 0;
+            background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+        }
+        .cta-content { position: relative; z-index: 2; }
+        .cta h2 { font-size: clamp(2rem, 4vw, 3rem); font-weight: 800; color: white; margin-bottom: 1rem; }
+        .cta p { font-size: 1.2rem; color: rgba(255,255,255,0.85); margin-bottom: 2.5rem; max-width: 550px; margin-left: auto; margin-right: auto; }
+        .cta .btn-primary { background: white; color: var(--primary); box-shadow: 0 4px 20px rgba(0,0,0,0.2); }
+        .cta .btn-primary:hover { transform: translateY(-3px); box-shadow: 0 8px 30px rgba(0,0,0,0.3); }
+
+        footer { background: var(--bg-dark); color: #64748b; text-align: center; padding: 32px 24px; font-size: 0.9rem; }
+        footer a { color: #94a3b8; text-decoration: none; }
+        footer a:hover { color: white; }
+
+        @media (max-width: 900px) {
+            .about-grid { grid-template-columns: 1fr; gap: 40px; }
+            .about-visual { order: -1; }
+            .author-card { flex-direction: column; text-align: center; padding: 36px; }
+            .workflow-line { left: 27px; }
+            .step-num { width: 54px; height: 54px; min-width: 54px; font-size: 1.2rem; border-radius: 16px; }
+            .step { gap: 18px; }
+            .step-content { padding: 20px 22px; }
+            .about-stats { justify-content: center; }
+            .floating-card { display: none; }
+            .results-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 480px) {
+            .section { padding: 70px 16px; }
+            .hero-actions { flex-direction: column; align-items: center; }
+            .features-grid { grid-template-columns: 1fr; }
+            .scenario-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ===== HERO ===== -->
+<section class="hero">
+    <div class="hero-grid"></div>
+    <div class="hero-content">
+        <div class="badge"><span class="badge-dot"></span> Tabbit AI 妙招</div>
+        <h1><span>Web of Science</span><br>文献脉络整理官</h1>
+        <p class="hero-subtitle">基于 AI 的智能文献检索与脉络分析工具，让文献综述从繁琐变得简单高效</p>
+        <div class="hero-actions">
+            <a href="#results" class="btn-primary">📊 查看运行结果</a>
+            <a href="https://web.tabbit.com/share/skill/QpudjYweeV" target="_blank" class="btn-secondary">🚀 立即体验</a>
+        </div>
+    </div>
+    <div class="scroll-indicator"><span></span></div>
+</section>
+
+<!-- ===== ABOUT ===== -->
+<section class="about section" id="about">
+    <div class="container">
+        <div class="about-grid">
+            <div class="about-text">
+                <div class="section-tag">关于本妙招</div>
+                <h3 style="font-size: 2rem; font-weight: 800;">AI 驱动的<br>一站式文献工作流</h3>
+                <p>用户进入 Web of Science 后，可以上传本地 PDF 文献资料或直接提供研究方向。Tabbit 会先<strong>分析研究主题、拆分方向分支并确认检索方向</strong>，然后在 Web of Science 中进行<strong>检索、筛选和文献信息整理</strong>。</p>
+                <p>按相关性评分和发布时间排序，最终生成：<strong>强相关文献列表、中文文献脉络与写作辅助报告，以及 EndNote 可导入引用文件</strong>。</p>
+                <div class="about-stats">
+                    <div class="stat-item"><div class="stat-num">∞</div><div class="stat-label">研究方向支持</div></div>
+                    <div class="stat-item"><div class="stat-num">3+</div><div class="stat-label">输出格式</div></div>
+                    <div class="stat-item"><div class="stat-num">AI</div><div class="stat-label">智能驱动</div></div>
+                </div>
+            </div>
+            <div class="about-visual">
+                <img src="https://tab-web-prod-1300456063.cos.ap-beijing.myqcloud.com/skill_plaza/e5b3b6ed09204ed283fdd4676cf98f7f/e5b3b6ed09204ed283fdd4676cf98f7f.png" alt="Web of Science 文献脉络整理官 示例截图">
+                <div class="floating-card fc-1">📊 智能排序</div>
+                <div class="floating-card fc-2">📝 一键导出</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===== FEATURES ===== -->
+<section class="features section" id="features">
+    <div class="container">
+        <div class="section-header">
+            <div class="section-tag">核心能力</div>
+            <h2 class="section-title">为什么选择这个妙招？</h2>
+            <p class="section-desc">从输入到输出，全链路 AI 加持，覆盖文献工作的每一个关键环节</p>
+        </div>
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon">🧠</div>
+                <h3>智能主题分析</h3>
+                <p>自动分析研究主题，拆分方向分支并确认检索方向，无需手动构建复杂的检索式</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🔎</div>
+                <h3>精准文献检索</h3>
+                <p>在 Web of Science 中自动进行检索和筛选，按相关性评分和发布时间双重维度排序</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">📋</div>
+                <h3>强相关文献列表</h3>
+                <p>生成经过筛选的高质量强相关文献列表，每篇文献都有明确的关联度说明</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🗺️</div>
+                <h3>中文文献脉络图</h3>
+                <p>自动生成中文文献脉络与写作辅助报告，帮助快速把握领域研究全景</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">📥</div>
+                <h3>EndNote 引用导出</h3>
+                <p>一键生成 EndNote 可导入引用文件，无缝对接学术写作工具链</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">📄</div>
+                <h3>多格式输出</h3>
+                <p>支持 Markdown / Word / EndNote 多种格式导出，满足不同场景需求</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===== WORKFLOW ===== -->
+<section class="workflow section" id="workflow">
+    <div class="container">
+        <div class="section-header">
+            <div class="section-tag">工作流程</div>
+            <h2 class="section-title">四步完成文献整理</h2>
+            <p class="section-desc">简洁高效的操作流程，从输入到输出一气呵成</p>
+        </div>
+        <div class="workflow-steps">
+            <div class="workflow-line"></div>
+            <div class="step">
+                <div class="step-num">01</div>
+                <div class="step-content">
+                    <h3>📤 输入材料</h3>
+                    <p>上传本地 PDF 文献资料，或直接提供研究方向描述。系统自动识别研究主题和关键词。</p>
+                </div>
+            </div>
+            <div class="step">
+                <div class="step-num">02</div>
+                <div class="step-content">
+                    <h3>🧩 智能拆解</h3>
+                    <p>Tabbit AI 分析研究主题，拆分方向分支，确认最优检索策略和检索词组合。</p>
+                </div>
+            </div>
+            <div class="step">
+                <div class="step-num">03</div>
+                <div class="step-content">
+                    <h3>🔍 检索筛选</h3>
+                    <p>在 Web of Science 中执行检索，按相关性和时间排序，筛选出高价值文献。</p>
+                </div>
+            </div>
+            <div class="step">
+                <div class="step-num">04</div>
+                <div class="step-content">
+                    <h3>📦 输出成果</h3>
+                    <p>生成强相关文献列表、中文文献脉络报告、EndNote 引用文件等完整交付物。</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===== RESULTS SHOWCASE (NEW) ===== -->
+<section class="results-showcase section" id="results">
+    <div class="container">
+        <div class="section-header">
+            <div class="section-tag" style="background:#dcfce7;color:#166534;">✅ 运行结果</div>
+            <h2 class="section-title">真实案例：妙招生成成果展示</h2>
+            <p class="section-desc">以下为使用本妙招对「基于图神经网络的颗粒流代理模型」进行文献整理后生成的 4 个输出文件</p>
+        </div>
+
+        <!-- Result Card 1: Screenshot -->
+        <div class="results-grid">
+            <div class="result-card">
+                <div class="result-header">
+                    <div class="result-icon ri-screenshot">🖼️</div>
+                    <div class="result-info">
+                        <h3>运行过程截图</h3>
+                        <p>Tabbit 在 Web of Science 中执行检索的实时画面</p>
+                    </div>
+                    <span class="result-badge badge-png">PNG</span>
+                </div>
+                <div class="result-body">
+                    <div class="result-meta">
+                        <div class="meta-item">📅 <strong>2026-06-14</strong></div>
+                        <div class="meta-item">👤 <strong>feng ma（南通大学）</strong></div>
+                        <div class="meta-item">🔗 <strong>Web of Science</strong></div>
+                    </div>
+                    <div class="result-img-container">
+                        <img src="https://tab-web-prod-1300456063.cos.ap-beijing.myqcloud.com/skill_plaza/e5b3b6ed09204ed283fdd4676cf98f7f/e5b3b6ed09204ed283fdd4676cf98f7f.png" alt="运行截图" onerror="this.parentElement.innerHTML='<div style=\'padding:40px;text-align:center;color:#94a3b8;\'><div style=\'font-size:3rem;margin-bottom:12px;\'>🖼️</div><div>运行过程截图<br><small style=\'color:#cbd5e1\'>Tabbit 在 WoS 中执行智能检索的画面</small></div></div>'">
+                    </div>
+                    <div class="result-footer">
+                        <div class="result-tags">
+                            <span class="rtag">WoS 检索</span>
+                            <span class="rtag">实时操作</span>
+                            <span class="rtag">AI 驱动</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Result Card 2: 强相关文献列表 -->
+            <div class="result-card">
+                <div class="result-header">
+                    <div class="result-icon ri-list">📋</div>
+                    <div class="result-info">
+                        <h3>强相关文献列表</h3>
+                        <p>按相关性评分排序的结构化文献清单（Markdown）</p>
+                    </div>
+                    <span class="result-badge badge-md">MD · 167行</span>
+                </div>
+                <div class="result-body">
+                    <div class="result-meta">
+                        <div class="meta-item">📚 <strong>34 篇文献</strong></div>
+                        <div class="meta-item">⭐ <strong>2篇核心必读</strong></div>
+                        <div class="meta-item">📊 <strong>评分制排序</strong></div>
+                        <div class="meta-item">🔬 <strong>GNN × 颗粒流</strong></div>
+                    </div>
+                    <div class="result-preview">
+                        <h4>🏆 核心必读文献 TOP 2</h4>
+                        <table>
+                            <tr><th>排名</th><th>标题</th><th>期刊</th><th>评分</th></tr>
+                            <tr><td>#1</td><td>基于贝叶斯增强图神经网络的颗粒混合预测建模与逆向设计</td><td>CHEM ENG SCI (IF:332)</td><td><strong style="color:#dc2626;">10/10</strong></td></tr>
+                            <tr><td>#2</td><td>基于随机图神经网络模拟器加速滑坡失稳后运移的随机模拟</td><td>COMPUT GEOTECH (IF:195)</td><td><strong style="color:#ea580c;">9/10</strong></td></tr>
+                        </table>
+                        <br>
+                        <h4>📈 统计汇总</h4>
+                        <table>
+                            <tr><th>指标</th><th>数值</th></tr>
+                            <tr><td>总文献数</td><td><strong>34 篇</strong></td></tr>
+                            <tr><td>核心必读 (9-10分)</td><td>2 篇</td></tr>
+                            <tr><td>重点阅读 (7-8分)</td><td>~8 篇</td></tr>
+                            <tr><td>参考阅读 (4-6分)</td><td>~15 篇</td></tr>
+                            <tr><td>开放获取</td><td>20 篇 (58.8%)</td></tr>
+                            <tr><td>年份范围</td><td>2024-2026</td></tr>
+                        </table>
+                        <br>
+                        <h4>🔑 高频关键词</h4>
+                        <code>Graph Neural Network</code> · <code>Surrogate Model</code> · <code>Granular Flow</code> · <code>DEM</code> · <code>Physics-Informed</code> · <code>Multiscale Modeling</code>
+                    </div>
+                    <div class="result-footer">
+                        <div class="result-tags">
+                            <span class="rtag">相关性评分</span>
+                            <span class="rtag">中英双语</span>
+                            <span class="rtag">DOI链接</span>
+                            <span class="rtag">WoS链接</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Result Card 3: 中文文献脉络报告 -->
+            <div class="result-card">
+                <div class="result-header">
+                    <div class="result-icon ri-report">📝</div>
+                    <div class="result-info">
+                        <h3>中文文献脉络与写作辅助报告</h3>
+                        <p>完整的综述式分析与研究指南（Markdown）</p>
+                    </div>
+                    <span class="result-badge badge-md">MD · 513行</span>
+                </div>
+                <div class="result-body">
+                    <div class="result-meta">
+                        <div class="meta-item">📑 <strong>9大章节</strong></div>
+                        <div class="meta-item">🌿 <strong>5大分支</strong></div>
+                        <div class="meta-item">💡 <strong>创新建议</strong></div>
+                        <div class="meta-item">📖 <strong>阅读路径</strong></div>
+                    </div>
+                    <div class="result-preview">
+                        <h4>📑 报告目录结构</h4>
+                        <pre>
+一、整体介绍与研究重要性
+   ├─ 研究背景：颗粒材料 + DEM瓶颈
+   ├─ 为什么需要代理模型？
+   └─ 应用价值预估（化工/岩土/制药）
+
+二、研究分支与技术路线（5大方向）
+   ├─ 分支1: 颗粒混合/分离 GNN代理 ★★★
+   ├─ 分支2: 岩土/地质灾害 GNN加速 ★★★
+   ├─ 分支3: 多体接触动力学通用框架
+   ├─ 分支4: GNN架构创新与方法论
+   └─ 分支5: 工具链与数据基础设施
+
+三、代表性文献深度解读
+   ├─ 🏆 Yang et al.(2026) — 领域标杆之作
+   │   └─ 边界感知GNN + 贝叶斯优化 + 逆向设计
+   ├─ 🏆 Choi & Lee (2026) — 跨领域方法迁移
+   │   └─ Random GNN滑坡模拟 + 50-200倍加速
+   └─ 方法对比：Yang vs Choi
+
+四、方法对比与技术演进
+   ├─ GNN架构演变三阶段
+   ├─ 主流架构对比表（GCN/GAT/MPNN/EGNN...）
+   └─ 与其他代理模型对比
+
+五、研究热点与前沿趋势（5大热点）
+六、当前不足与研究空白（5个空白）
+七、推荐阅读顺序（按角色定制路径）
+八、关键词扩展检索建议（含WoS高级检索式）
+九、创新点建议与可执行方案（3个方向）</pre>
+                        <br>
+                        <h4>💡 创新点建议预览</h4>
+                        <table>
+                            <tr><th>方向</th><th>可行性</th><th>核心思路</th></tr>
+                            <tr><td>A: 边界感知GNN通用化</td><td>⭐⭐⭐ 最推荐</td><td>可插拔边界编码器</td></tr>
+                            <tr><td>B: 不确定性多保真度GNN</td><td>⭐⭐⭐</td><td>贝叶斯+多保真度融合</td></tr>
+                            <tr><td>C: 事件驱动自适应图GNN</td><td>⭐⭐</td><td>断裂/聚并自适应机制</td></tr>
+                        </table>
+                    </div>
+                    <div class="result-footer">
+                        <div class="result-tags">
+                            <span class="rtag">综述式分析</span>
+                            <span class="rtag">技术路线图</span>
+                            <span class="rtag">阅读指南</span>
+                            <span class="rtag">创新建议</span>
+                            <span class="rtag">检索式模板</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Result Card 4: EndNote RIS -->
+            <div class="result-card">
+                <div class="result-header">
+                    <div class="result-icon ri-ris">📥</div>
+                    <div class="result-info">
+                        <h3>EndNote 引用文件</h3>
+                        <p>RIS 格式完整书目记录，可直接导入 EndNote/Zotero/Mendeley</p>
+                    </div>
+                    <span class="result-badge badge-ris">RIS · 1516行</span>
+                </div>
+                <div class="result-body">
+                    <div class="result-meta">
+                        <div class="meta-item">📄 <strong>多篇文献记录</strong></div>
+                        <div class="meta-item">🔄 <strong>EndNote兼容</strong></div>
+                        <div class="meta-item">📎 <strong>Zotero可用</strong></div>
+                        <div class="meta-item">📚 <strong>Mendeley可用</strong></div>
+                    </div>
+                    <div class="result-preview">
+                        <h4>📄 RIS 格式示例（首条记录）</h4>
+<pre>TY  - JOUR
+AU  - Yang, KY; Lin, LQ; Zhou, XY; Chen, XZ
+TI  - Predictive modeling and inverse design of granular
+      mixing with a Bayesian-enhanced graph neural network
+T2  - CHEMICAL ENGINEERING SCIENCE
+PY  - 2026
+VL  - 332
+DO  - 10.1016/j.ces.2026.124067
+KW  - Graph Neural Network
+KW  - Surrogate Model
+KW  - Granular Mixing
+KW  - Bayesian Optimization
+KW  - Inverse Design
+AN  - WOS:001758399300001
+ER  -</pre>
+                        <br>
+                        <h4>📋 包含的文献（部分）</h4>
+                        <table>
+                            <tr><th>作者</th><th>标题</th><th>期刊</th><th>年份</th></tr>
+                            <tr><td>Yang et al.</td><td>Bayesian-enhanced GNN for granular mixing</td><td>Chem Eng Sci</td><td>2026</td></tr>
+                            <tr><td>Choi & Lee</td><td>Random-GNN landslide simulator</td><td>Comput Geotech</td><td>2026</td></tr>
+                            <tr><td>Nazari & Malvandi</td><td>Region-aware GNN for food drying</td><td>J Food Eng</td><td>2026</td></tr>
+                            <tr><td>Huang et al.</td><td>Equivariant GNN granular flow simulator</td><td>Expert Syst Appl</td><td>2026</td></tr>
+                            <tr><td>Choi et al.</td><td>Differentiable GNS multi-layered slope</td><td>Soils Found</td><td>2026</td></tr>
+                        </table>
+                    </div>
+                    <div class="result-footer">
+                        <div class="result-tags">
+                            <span class="rtag">RIS格式</span>
+                            <span class="rtag">EndNote</span>
+                            <span class="rtag">Zotero</span>
+                            <span class="rtag">Mendeley</span>
+                            <span class="rtag">完整元数据</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===== SCENARIOS ===== -->
+<section class="scenarios section" id="scenarios">
+    <div class="container">
+        <div class="section-header">
+            <div class="section-tag">使用场景</div>
+            <h2 class="section-title">什么时候用它？</h2>
+            <p class="section-desc">覆盖学术研究的全生命周期文献需求</p>
+        </div>
+        <div class="scenario-grid">
+            <div class="scenario-tag"><div class="scenario-icon">🔐</div><span>已登录 WoS 需要文献检索</span></div>
+            <div class="scenario-tag"><div class="scenario-icon">📄</div><span>上传本地 PDF 提炼研究主题</span></div>
+            <div class="scenario-tag"><div class="scenario-icon">🌱</div><span>提供初步方向需分析分支</span></div>
+            <div class="scenario-tag"><div class="scenario-icon">📖</div><span>学习探索型综述分析</span></div>
+            <div class="scenario-tag"><div class="scenario-icon">✍️</div><span>已有论文框架需定向写作支撑</span></div>
+            <div class="scenario-tag"><div class="scenario-icon">📚</div><span>制作文献综述需整理检索结果</span></div>
+            <div class="scenario-tag"><div class="scenario-icon">⭐</div><span>按相关性/时间/价值筛选文献</span></div>
+            <div class="scenario-tag"><div class="scenario-icon">📝</div><span>生成中文文献概要</span></div>
+            <div class="scenario-tag"><div class="scenario-icon">💾</div><span>导出 Markdown/Word/EndNote</span></div>
+            <div class="scenario-tag"><div class="scenario-icon">💡</div><span>获得创新点和实验方案建议</span></div>
+        </div>
+    </div>
+</section>
+
+<!-- ===== AUTHOR ===== -->
+<section class="author section" id="author">
+    <div class="container">
+        <div class="section-header">
+            <div class="section-tag" style="background:rgba(37,99,235,0.2);color:#93c5fd;">关于作者</div>
+            <h2 class="section-title" style="color:white;">妙招创作者</h2>
+        </div>
+        <div class="author-card">
+            <div class="author-avatar">蒜</div>
+            <div class="author-info">
+                <h3>蒜瓣脑袋</h3>
+                <p>专注学术效率工具的妙招开发者</p>
+                <div class="author-badge">✨ 已发布 1 个妙招</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===== CTA ===== -->
+<section class="cta">
+    <div class="cta-content">
+        <h2>开始使用这个妙招</h2>
+        <p>让 AI 帮你完成繁琐的文献整理工作，专注于真正重要的研究和创作</p>
+        <a href="https://web.tabbit.com/share/skill/QpudjYweeV" target="_blank" class="btn-primary">🚀 立即体验 →</a>
+    </div>
+</section>
+
+<footer>
+    <p>© 2026 Tabbit AI · <a href="https://web.tabbit.com/share/skill/QpudjYweeV" target="_blank">Web of Science 文献脉络整理官</a> · 由 蒜瓣脑袋 创作</p>
+</footer>
+
+</body>
+</html>
